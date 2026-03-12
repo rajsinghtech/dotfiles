@@ -1,0 +1,14 @@
+# Large binaries (installed via brew or direct download)
+.local/bin/instruqt
+.local/bin/liqoctl
+.local/bin/switcher
+.local/bin/claude
+
+# Machine-specific symlinks
+.local/bin/litellm
+.local/bin/litellm-proxy
+.local/bin/nano-pdf
+.local/bin/python*
+
+# OS junk
+.DS_Store

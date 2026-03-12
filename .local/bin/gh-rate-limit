@@ -1,0 +1,121 @@
+#!/bin/bash
+# GitHub API Rate Limit Checker
+# Shows current rate limit status and provides tips
+
+set -euo pipefail
+
+# Colors for output
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+BLUE='\033[0;34m'
+NC='\033[0m' # No Color
+
+echo -e "${BLUE}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
+echo -e "${BLUE}   GitHub API Rate Limit Status${NC}"
+echo -e "${BLUE}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
+echo
+
+# Check if authenticated
+if gh auth status &>/dev/null; then
+    echo -e "${GREEN}✓${NC} Authenticated as $(gh api user --jq .login 2>/dev/null || echo 'unknown')"
+    AUTH_STATUS="authenticated"
+else
+    echo -e "${RED}✗${NC} Not authenticated"
+    AUTH_STATUS="unauthenticated"
+fi
+echo
+
+# Get rate limit info
+RATE_DATA=$(gh api rate_limit 2>/dev/null || curl -s https://api.github.com/rate_limit)
+
+# Parse core API limits
+CORE_LIMIT=$(echo "$RATE_DATA" | jq -r '.resources.core.limit')
+CORE_REMAINING=$(echo "$RATE_DATA" | jq -r '.resources.core.remaining')
+CORE_RESET=$(echo "$RATE_DATA" | jq -r '.resources.core.reset')
+CORE_USED=$(echo "$RATE_DATA" | jq -r '.resources.core.used')
+
+# Parse GraphQL limits
+GRAPHQL_LIMIT=$(echo "$RATE_DATA" | jq -r '.resources.graphql.limit')
+GRAPHQL_REMAINING=$(echo "$RATE_DATA" | jq -r '.resources.graphql.remaining')
+GRAPHQL_RESET=$(echo "$RATE_DATA" | jq -r '.resources.graphql.reset')
+
+# Parse search limits
+SEARCH_LIMIT=$(echo "$RATE_DATA" | jq -r '.resources.code_search.limit')
+SEARCH_REMAINING=$(echo "$RATE_DATA" | jq -r '.resources.code_search.remaining')
+SEARCH_RESET=$(echo "$RATE_DATA" | jq -r '.resources.code_search.reset')
+
+# Calculate percentages and time until reset
+CORE_PERCENT=$(echo "scale=1; ($CORE_REMAINING / $CORE_LIMIT) * 100" | bc)
+RESET_TIME=$(date -r "$CORE_RESET" "+%H:%M:%S" 2>/dev/null || date -d "@$CORE_RESET" "+%H:%M:%S" 2>/dev/null || echo "N/A")
+MINUTES_UNTIL_RESET=$(( (CORE_RESET - $(date +%s)) / 60 ))
+
+# Color code based on remaining percentage
+if (( $(echo "$CORE_PERCENT < 20" | bc -l) )); then
+    PERCENT_COLOR=$RED
+elif (( $(echo "$CORE_PERCENT < 50" | bc -l) )); then
+    PERCENT_COLOR=$YELLOW
+else
+    PERCENT_COLOR=$GREEN
+fi
+
+echo -e "${BLUE}Core API (REST):${NC}"
+echo -e "  Limit:     ${CORE_LIMIT} requests/hour"
+echo -e "  Remaining: ${PERCENT_COLOR}${CORE_REMAINING}${NC} (${PERCENT_COLOR}${CORE_PERCENT}%${NC})"
+echo -e "  Used:      ${CORE_USED}"
+echo -e "  Resets at: ${RESET_TIME} (in ${MINUTES_UNTIL_RESET} minutes)"
+echo
+
+echo -e "${BLUE}GraphQL API:${NC}"
+echo -e "  Limit:     ${GRAPHQL_LIMIT} points/hour"
+echo -e "  Remaining: ${GRAPHQL_REMAINING}"
+echo
+
+echo -e "${BLUE}Code Search:${NC}"
+echo -e "  Limit:     ${SEARCH_LIMIT} requests/minute"
+echo -e "  Remaining: ${SEARCH_REMAINING}"
+echo
+
+# Show warnings or tips
+if [ "$AUTH_STATUS" = "unauthenticated" ]; then
+    echo -e "${RED}⚠ WARNING:${NC} You're using unauthenticated access (60 req/hr)"
+    echo -e "${YELLOW}→${NC} Run 'gh auth login' to get 5,000 req/hr (83x more!)"
+    echo
+elif (( $(echo "$CORE_PERCENT < 20" | bc -l) )); then
+    echo -e "${YELLOW}⚠ CAUTION:${NC} Rate limit running low!"
+    echo -e "${YELLOW}→${NC} Consider using conditional requests (ETags) to save quota"
+    echo -e "${YELLOW}→${NC} Wait ${MINUTES_UNTIL_RESET} minutes for reset"
+    echo
+fi
+
+# Show best practices
+if [ "${1:-}" = "--tips" ] || [ "${1:-}" = "-t" ]; then
+    echo -e "${BLUE}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
+    echo -e "${BLUE}   Best Practices to Avoid Limits${NC}"
+    echo -e "${BLUE}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
+    echo
+    echo -e "${GREEN}1. Always authenticate${NC}"
+    echo "   Authenticated: 5,000 req/hr vs Unauthenticated: 60 req/hr"
+    echo
+    echo -e "${GREEN}2. Use conditional requests (ETags)${NC}"
+    echo "   304 responses don't count against your limit"
+    echo "   Example: curl -H 'If-None-Match: \"<etag>\"' ..."
+    echo
+    echo -e "${GREEN}3. Implement caching${NC}"
+    echo "   Cache responses locally to minimize redundant requests"
+    echo
+    echo -e "${GREEN}4. Use GraphQL for complex queries${NC}"
+    echo "   Get exactly what you need in one request"
+    echo
+    echo -e "${GREEN}5. Handle rate limit errors properly${NC}"
+    echo "   Check X-RateLimit-Remaining header"
+    echo "   Wait for exponentially increasing time on errors"
+    echo
+    echo -e "${GREEN}6. Use GitHub Apps for automation${NC}"
+    echo "   Apps get 15,000 req/hr for Enterprise orgs"
+    echo
+fi
+
+echo -e "${BLUE}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
+echo -e "Run ${YELLOW}gh-rate-limit --tips${NC} for best practices"
+echo -e "${BLUE}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"

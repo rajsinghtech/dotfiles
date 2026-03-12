@@ -1,0 +1,14 @@
+[filter "lfs"]
+	process = git-lfs filter-process
+	required = true
+	clean = git-lfs clean -- %f
+	smudge = git-lfs smudge -- %f
+[user]
+	name = Raj Singh
+	email = raj@tailscale.com
+[commit]
+	template = /Users/rajsingh/.gitmessage
+[format]
+	signoff = true
+[core]
+	hooksPath = /Users/rajsingh/.claude/git-hooks

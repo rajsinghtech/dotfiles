@@ -1,20 +1,52 @@
-# Enable Powerlevel10k instant prompt. Should stay close to the top of ~/.zshrc.
-# Initialization code that may require console input (password prompts, [y/n]
-# confirmations, etc.) must go above this block; everything else may go below.
-if [[ -r "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${(%):-%n}.zsh" ]]; then
-  source "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${(%):-%n}.zsh"
-fi
-
-export ZSH="$HOME/.oh-my-zsh"
-ZSH_THEME="robbyrussell"
-plugins=(git)
-
-source $ZSH/oh-my-zsh.sh
-eval "$(fzf --zsh)"
-alias vim=\"nvim\
-alias k='kubectl';
-source /opt/homebrew/share/powerlevel10k/powerlevel10k.zsh-theme
-
-# To customize prompt, run `p10k configure` or edit ~/.p10k.zsh.
-[[ ! -f ~/.p10k.zsh ]] || source ~/.p10k.zsh
 typeset -g POWERLEVEL9K_INSTANT_PROMPT=off
+
+export AWS_PAGER=""
+
+# PATH
+export PATH="$HOME/.local/bin:$HOME/go/bin:${KREW_ROOT:-$HOME/.krew}/bin:$PATH"
+
+# Completions
+fpath=($HOME/.docker/completions $fpath)
+autoload -Uz compinit && compinit
+
+# Shell scripts
+[[ -f ~/.local/bin/aws.sh ]] && source ~/.local/bin/aws.sh
+[[ -f ~/.local/bin/switch.sh ]] && source ~/.local/bin/switch.sh
+
+# Powerlevel10k
+source /opt/homebrew/share/powerlevel10k/powerlevel10k.zsh-theme
+[[ ! -f ~/.p10k.zsh ]] || source ~/.p10k.zsh
+
+# fzf
+eval "$(fzf --zsh)"
+
+# Aliases
+alias vim="nvim"
+alias k='kubectl'
+alias ts='tailscale'
+alias g='git'
+alias ga='git add'
+alias gc='git commit'
+alias gco='git checkout'
+alias gd='git diff'
+alias gl='git pull'
+alias gp='git push'
+alias gst='git status'
+alias gb='git branch'
+alias glog='git log --oneline --graph --decorate'
+
+# GitHub CLI token
+export GH_TOKEN=$(gh auth token 2>/dev/null)
+
+# AI tooling
+export OPENAI_API_KEY="sk-na"
+export OPENAI_BASE_URL="http://ai/v1"
+
+# Tool-managed PATH additions
+[[ -d "$HOME/.rd/bin" ]] && export PATH="$HOME/.rd/bin:$PATH"
+[[ -d "$HOME/.codeium/windsurf/bin" ]] && export PATH="$HOME/.codeium/windsurf/bin:$PATH"
+[[ -d "$HOME/.lmstudio/bin" ]] && export PATH="$HOME/.lmstudio/bin:$PATH"
+[[ -d "$HOME/.opencode/bin" ]] && export PATH="$HOME/.opencode/bin:$PATH"
+[[ -f "$HOME/.nebius/path.zsh.inc" ]] && source "$HOME/.nebius/path.zsh.inc"
+[[ -f "$HOME/.nebius/completion.zsh.inc" ]] && source "$HOME/.nebius/completion.zsh.inc"
+

@@ -1,0 +1,80 @@
+#!/bin/bash
+# Smart GitHub API wrapper with automatic rate limit handling
+# Usage: gh-api-wrapper <endpoint> [curl options]
+
+set -euo pipefail
+
+ENDPOINT="${1:-}"
+shift || true
+
+if [ -z "$ENDPOINT" ]; then
+    echo "Usage: gh-api-wrapper <endpoint> [curl options]"
+    echo "Example: gh-api-wrapper /repos/owner/repo/issues"
+    exit 1
+fi
+
+# Check rate limit before making request
+check_rate_limit() {
+    local remaining=$(gh api rate_limit 2>/dev/null | jq -r '.resources.core.remaining' || echo "0")
+    local reset=$(gh api rate_limit 2>/dev/null | jq -r '.resources.core.reset' || echo "0")
+
+    if [ "$remaining" -lt 10 ]; then
+        local now=$(date +%s)
+        local wait_seconds=$((reset - now))
+        echo "⚠ Rate limit low ($remaining requests remaining)" >&2
+        if [ "$wait_seconds" -gt 0 ]; then
+            echo "→ Waiting $((wait_seconds / 60)) minutes for reset..." >&2
+            sleep "$wait_seconds"
+        fi
+    fi
+}
+
+# Make request with ETag support for caching
+make_request() {
+    local cache_dir="$HOME/.cache/gh-api"
+    mkdir -p "$cache_dir"
+
+    local cache_key=$(echo "$ENDPOINT" | md5sum | cut -d' ' -f1 2>/dev/null || echo "$ENDPOINT" | md5 2>/dev/null)
+    local cache_file="$cache_dir/$cache_key"
+    local etag_file="$cache_dir/$cache_key.etag"
+
+    # Prepare headers
+    local headers=()
+    if [ -f "$etag_file" ]; then
+        local etag=$(cat "$etag_file")
+        headers+=(-H "If-None-Match: $etag")
+    fi
+
+    # Make request
+    local response
+    local http_code
+    response=$(gh api "$ENDPOINT" -i "$@" 2>&1 | tee /tmp/gh-response-$$)
+    http_code=$(grep "^HTTP/" /tmp/gh-response-$$ | tail -1 | cut -d' ' -f2 || echo "200")
+
+    # Handle 304 Not Modified
+    if [ "$http_code" = "304" ]; then
+        echo "✓ Cache hit (304 Not Modified) - no quota used!" >&2
+        if [ -f "$cache_file" ]; then
+            cat "$cache_file"
+        fi
+    else
+        # Extract and save ETag
+        local new_etag=$(grep -i "^etag:" /tmp/gh-response-$$ | cut -d' ' -f2- | tr -d '\r' || echo "")
+        if [ -n "$new_etag" ]; then
+            echo "$new_etag" > "$etag_file"
+        fi
+
+        # Save response body
+        local body=$(sed -n '/^\r$/,$p' /tmp/gh-response-$$ | tail -n +2)
+        echo "$body" > "$cache_file"
+        echo "$body"
+    fi
+
+    rm -f /tmp/gh-response-$$
+}
+
+# Check rate limit first
+check_rate_limit
+
+# Make the request
+make_request "$@"
