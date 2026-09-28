@@ -1,0 +1,17 @@
+#!/bin/sh
+set -eu
+
+qmd_bin="${QMD_BIN:-$HOME/.cargo/bin/qmd}"
+
+if [ "${1:-}" = "query" ]; then
+  shift
+  err="${TMPDIR:-/tmp}/qmd-query.$$.err"
+  trap 'rm -f "$err"' EXIT
+  if "$qmd_bin" qsearch "$@" 2>"$err"; then
+    exit 0
+  fi
+  cat "$err" >&2
+  exit 1
+fi
+
+exec "$qmd_bin" "$@"

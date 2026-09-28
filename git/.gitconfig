@@ -12,3 +12,7 @@
 	signoff = true
 [core]
 	hooksPath = /Users/rajsingh/.claude/git-hooks
+[credential "https://forgejo.keiretsu.top"]
+	helper = osxkeychain
+[credential "https://oci.keiretsu.top"]
+	helper = osxkeychain

@@ -36,7 +36,8 @@ alias gb='git branch'
 alias glog='git log --oneline --graph --decorate'
 
 # GitHub CLI token
-export GH_TOKEN=$(gh auth token 2>/dev/null)
+export GH_TOKEN="$(gh auth token 2>/dev/null)"
+
 
 # AI tooling
 export OPENAI_API_KEY="sk-na"
@@ -50,3 +51,7 @@ export OPENAI_BASE_URL="http://ai/v1"
 [[ -f "$HOME/.nebius/path.zsh.inc" ]] && source "$HOME/.nebius/path.zsh.inc"
 [[ -f "$HOME/.nebius/completion.zsh.inc" ]] && source "$HOME/.nebius/completion.zsh.inc"
 
+# Added by LM Studio CLI (lms)
+export PATH="$PATH:/Users/rajsingh/.lmstudio/bin"
+# End of LM Studio CLI section
+alias obsidian="/opt/homebrew/bin/obsidian-cli"
